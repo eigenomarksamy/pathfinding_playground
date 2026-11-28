@@ -157,7 +157,7 @@ metrics + reproducible map generation
   - native unit tests cover 4-way and 8-way neighbors and their costs, weighted terrain included, and the no-corner-cutting rule.
   - a map generated twice from the same seed is identical, and a test checks it.
   - canonical test maps exist for an open grid, walls, weighted terrain, start equal to goal, no path, blocked cells, a tiny grid and a large grid, and each loads without error.
-- **result, 28 november 2026:** done. [docs/architecture.md](architecture.md#the-grid) states the model:
+- **result, 28 november 2026:** done at 163aa3c, whose CI run passed every job, GCC, Clang and the sanitizers on Linux included, and deployed. [docs/architecture.md](architecture.md#the-grid) states the model:
   - **the grid** (`grid.hpp`): cells of weight 1 to 9 or walls, a start and a goal that are always open, and 4-way or 8-way neighbors in a fixed order. a step costs the entered cell's weight times 1000 straight or 1414 diagonal, in integers, so every build sums costs alike. no corner cutting: a diagonal needs both orthogonal cells beside it open. a negative or zero weight is rejected with `invalid_weight`, so no search can see one.
   - **map text** (`map_text.hpp`), the canonical maps' format, with errors that name their cell. **seeded maps** (`generate.hpp`) come from SplitMix64 with its own bounded draw, never the standard library's distributions, so they are the same on every platform. `fingerprint` hashes a grid alike everywhere.
   - **the done-whens:** the grid's tests cover 4-way and 8-way neighbors, their costs, weighted terrain and the no-corner-cutting rule. a map generated twice from one seed is identical, and two seeded maps' fingerprints are pinned, each checked against a Python version of the generator. the canonical maps (`open`, `walls`, `weighted`, `start_is_goal`, `no_path`, `blocked`, `tiny`, and `large`, generated at 256 × 256) each load without error and write back their own text.
@@ -299,7 +299,7 @@ a third standard, `meta-eigenomar` ST3, makes GitHub's issues the home of every 
 
 ## log
 
-- 2026-11-28 · M7 · done: the grid, its integer costs and no-corner-cutting rule, map text, seeded maps and the canonical test maps, checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint. clang-tidy's header filter now matches Windows paths too.
+- 2026-11-28 · M7 · done at 163aa3c, whose CI run passed and deployed: the grid, its integer costs and no-corner-cutting rule, map text, seeded maps and the canonical test maps, checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint. clang-tidy's header filter now matches Windows paths too.
 - 2026-11-27 · plan · added MIG8, in a new lane, at the owner's request: this repository's cutover to GitHub as the home of its backlog, the ecosystem's standard `meta-eigenomar` ST3, whose decisions were made that day. it needs ST3, so its issue waits as `blocked`.
 - 2026-11-26 · plan · renamed, since the ecosystem's lanes are numbered across its repositories: M7–M11 from `M1`–`M5`, L15–L19 from `L1`–`L5`, DOC8 from `DOC1` and SCM8 from `SCM1`. B1 and L6 keep theirs. their anchors, headings, index rows and issues changed with them, and the log keeps the ids it was written with.
 - 2026-11-25 · B1 · done at 0429503: CI passes and deploys, and `paths.eigenomar.com` answers with the shell and the ecosystem's tab icon. the result records what worked for each build.
