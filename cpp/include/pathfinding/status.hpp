@@ -15,7 +15,7 @@ enum class Status : std::uint8_t {
     invalid_weight = 3,   // a terrain weight outside min_weight to max_weight, negatives included
     on_wall = 4,          // the start or the goal placed on a wall
     on_start_or_goal = 5, // a wall placed on the start or the goal
-    invalid_option = 6,   // a generation option out of its range
+    invalid_option = 6,   // a generation or search option out of its range
     unknown_symbol = 7,   // map text: a character the format doesn't define
     ragged_rows = 8,      // map text: a row whose width differs from the first row's
     missing_start = 9,    // map text: no start

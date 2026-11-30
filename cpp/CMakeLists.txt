@@ -4,6 +4,7 @@ add_library(pathfinding_engine STATIC
   src/grid.cpp
   src/map_text.cpp
   src/probe.cpp
+  src/search.cpp
   src/status.cpp
   src/version.cpp)
 add_library(pathfinding::engine ALIAS pathfinding_engine)

@@ -18,6 +18,7 @@ add_executable(pathfinding_tests
   grid_test.cpp
   map_text_test.cpp
   probe_test.cpp
+  search_test.cpp
   status_test.cpp
   version_test.cpp)
 target_link_libraries(pathfinding_tests PRIVATE pathfinding::engine pathfinding_warnings GTest::gtest_main)

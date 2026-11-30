@@ -2,7 +2,7 @@
 
 an interactive laboratory for graph search. users create maps, select a solver, observe its decisions, and compare how quickly and efficiently algorithms find a route. the search runs in C++20, compiled to WebAssembly for the browser and natively for tests and benchmarks, with no server. it deploys to `paths.eigenomar.com`.
 
-the bootstrap, B1, is done: the builds, checks and deploy are in place. M7 is done too: the engine has its grid, its map text and its seeded maps, with the canonical test maps, while the app still draws B1's probe until M9 and M10. this plan holds the bootstrap (B1), the MVP (M7–M11) phase 2 (L15–L19 and L6), the adoption of the ecosystem's standards (DOC8, SCM8, MIG8), and the shared decisions they rely on. the playground is the first of three C++ labs, with `signal_lab` and `gravity_engine`, each in its own repository: they reuse its bootstrap approach, not its code. work across the three, such as their release order or a library they might later share, is coordinated in the ecosystem, not planned here.
+the bootstrap, B1, is done: the builds, checks and deploy are in place. M7 and M8 are done too: the engine has its grid, its map text and its seeded maps, with the canonical test maps, and BFS, Dijkstra and A* with their metrics, while the app still draws B1's probe until M9 and M10. this plan holds the bootstrap (B1), the MVP (M7–M11) phase 2 (L15–L19 and L6), the adoption of the ecosystem's standards (DOC8, SCM8, MIG8), and the shared decisions they rely on. the playground is the first of three C++ labs, with `signal_lab` and `gravity_engine`, each in its own repository: they reuse its bootstrap approach, not its code. work across the three, such as their release order or a library they might later share, is coordinated in the ecosystem, not planned here.
 
 ## how this plan works
 
@@ -64,7 +64,7 @@ every app under eigenomar.com shows the same tab icon, eigenomar.com's lambda wi
 | --- | --- | --- | --- | --- |
 | [B1](#b1) | bootstrap: native, WebAssembly and web, built and deployed from GitHub Actions | xl | none | done |
 | [M7](#m7) | core grid and test fixtures | m | B1 | done |
-| [M8](#m8) | BFS, Dijkstra and A*, with heuristics and metrics | m | M7 | todo |
+| [M8](#m8) | BFS, Dijkstra and A*, with heuristics and metrics | m | M7 | done |
 | [M9](#m9) | compact event trace and Wasm interface | m | M8 | todo |
 | [M10](#m10) | grid editor, animation, controls and example maps | l | M9 | todo |
 | [M11](#m11) | release: accessibility, tests, deployment and README | m | M10 | todo |
@@ -175,6 +175,12 @@ metrics + reproducible map generation
   - Dijkstra and A* agree on the minimum path cost wherever the heuristic is valid, with Manhattan for 4-way unit steps and octile for 8-way diagonal costs.
   - a negative weight is rejected with an error, never searched.
   - every run reports its path cost, path length, expanded nodes, compute time and result state, and a cancelled run reports `cancelled`.
+- **result, 30 november 2026:** done. [docs/architecture.md](architecture.md#the-search) states the rules:
+  - **the search** (`search.hpp`): one call, `search(grid, options, result)`, runs BFS, Dijkstra or A\* under 4-way or 8-way movement, with Manhattan or octile as A\*'s heuristic. `is_admissible` says whether a heuristic suits a movement, and `default_heuristic` picks the admissible one. ties break by cost plus estimate, then estimate, then push order, a total order, so a run's path and expanded count are the same on every build. an option outside its enum returns `invalid_option`.
+  - **the metrics:** each run's outcome (`found`, `unreachable` or `cancelled`), its path, the path's cost and length in steps, the cells expanded, and its compute time on `steady_clock`, apart from any drawing. a cancel check, polled once before each expansion, ends a run as `cancelled`.
+  - **the done-whens:** the tests pin each algorithm's outcome, cost, length and expanded count on every canonical map, `large` included, under both movements, as a Python version of the search's rules that doesn't use the engine gives them. on those maps and 90 seeded 40 × 30 ones, Dijkstra and A\* agree on the minimum wherever the heuristic is admissible, while Manhattan under 8-way misses it on `large`, 508610 against 499234. a negative or zero weight is rejected with `invalid_weight` and the search sees the grid unchanged. a run cancelled before its first expansion, or on its thousandth poll, reports `cancelled` with 0 or 999 cells expanded.
+  - **the benchmark** times the probe and each search on `large`: 4 to 10 ms a search on MSVC's optimized build.
+  - **checked on Windows:** 157 native tests on MSVC and on MinGW-w64 GCC with Ninja, the same from `c:\` and `C:\`. the WebAssembly build with `emsdk` 7.0.1, `npm run check` (13 tests), `npm run build`, and the lint, clang-tidy included, against the MinGW build. GCC 12's `-Wmissing-field-initializers` needs `SearchOptions::cancel` to have an initializer, which clang-tidy calls redundant, so that one line carries a `NOLINT` with its reason.
 
 <a id="m9"></a>
 
@@ -299,6 +305,7 @@ a third standard, `meta-eigenomar` ST3, makes GitHub's issues the home of every 
 
 ## log
 
+- 2026-11-30 · M8 · done: BFS, Dijkstra and A\* with Manhattan and octile, each run's path, cost, length, expanded count, compute time and outcome, and a cancel check, pinned on every canonical map against a Python version of the rules, and checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint. the benchmark times the searches too.
 - 2026-11-28 · M7 · done at 163aa3c, whose CI run passed and deployed: the grid, its integer costs and no-corner-cutting rule, map text, seeded maps and the canonical test maps, checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint. clang-tidy's header filter now matches Windows paths too.
 - 2026-11-27 · plan · added MIG8, in a new lane, at the owner's request: this repository's cutover to GitHub as the home of its backlog, the ecosystem's standard `meta-eigenomar` ST3, whose decisions were made that day. it needs ST3, so its issue waits as `blocked`.
 - 2026-11-26 · plan · renamed, since the ecosystem's lanes are numbered across its repositories: M7–M11 from `M1`–`M5`, L15–L19 from `L1`–`L5`, DOC8 from `DOC1` and SCM8 from `SCM1`. B1 and L6 keep theirs. their anchors, headings, index rows and issues changed with them, and the log keeps the ids it was written with.
