@@ -1,6 +1,5 @@
 #include "pathfinding/generate.hpp"
 #include "pathfinding/grid.hpp"
-#include "pathfinding/map_text.hpp"
 #include "pathfinding/search.hpp"
 #include "pathfinding/status.hpp"
 
@@ -47,17 +46,9 @@ constexpr Outcome unreachable = Outcome::unreachable;
 
 // a canonical map by name, "large" being generated.
 Grid load(std::string_view name) {
-    Grid grid;
-    if (name == "large") {
-        EXPECT_EQ(generate(fixtures::large_map, grid), Status::ok);
-        return grid;
-    }
-    const std::optional<std::string> text = fixtures::read_map_text(name);
-    EXPECT_TRUE(text.has_value()) << "can't read the map " << name;
-    if (text) {
-        EXPECT_EQ(pathfinding::parse_map(*text, grid).status, Status::ok) << name;
-    }
-    return grid;
+    std::optional<Grid> grid = fixtures::load_map(name);
+    EXPECT_TRUE(grid.has_value()) << "can't load the map " << name;
+    return grid.value_or(Grid{});
 }
 
 SearchResult run(const Grid& grid, const SearchOptions& options) {
@@ -102,110 +93,36 @@ void expect_consistent(const Grid& grid, Movement movement, const SearchResult& 
     EXPECT_GE(result.compute_time.count(), 0);
 }
 
-// each run's expected result on the canonical maps. the costs are the minimum's for Dijkstra and
-// A*, and the steps the fewest for BFS, from a Python version of the searches that doesn't use
-// the engine, which follows docs/architecture.md's tie-breaking, so it gives the same path
-// lengths and expanded counts too.
-struct Expected {
-    std::string_view map;
-    Algorithm algorithm;
-    Movement movement;
-    Heuristic heuristic;
-    Outcome outcome;
-    std::uint64_t cost;
-    std::uint32_t length;
-    std::uint32_t expanded;
-};
+// each run's expected result on the canonical maps, from cpp/tests/fixtures/runs.txt, which the
+// WebAssembly build's tests check too.
+TEST(CanonicalSearch, ExpectsEveryRunOnEveryMap) {
+    const auto runs = fixtures::read_expected_runs();
+    ASSERT_TRUE(runs.has_value()) << "runs.txt can't be read or parsed";
+    // three algorithms, A* with both heuristics, under both movements, on eight maps.
+    EXPECT_EQ(runs->size(), 4U * 2U * (fixtures::map_names.size() + 1));
+}
 
-// clang-format off
-constexpr std::array<Expected, 64> expected{{
-    {"open",          bfs,      four,  manhattan, found,       11000,  11,    40},
-    {"open",          bfs,      eight, manhattan, found,        8656,   7,    40},
-    {"open",          dijkstra, four,  manhattan, found,       11000,  11,    40},
-    {"open",          dijkstra, eight, manhattan, found,        8656,   7,    40},
-    {"open",          a_star,   four,  manhattan, found,       11000,  11,    12},
-    {"open",          a_star,   four,  octile,    found,       11000,  11,    30},
-    {"open",          a_star,   eight, octile,    found,        8656,   7,     8},
-    {"open",          a_star,   eight, manhattan, found,        8656,   7,     8},
-    {"walls",         bfs,      four,  manhattan, found,       12000,  12,    38},
-    {"walls",         bfs,      eight, manhattan, found,        9656,   8,    39},
-    {"walls",         dijkstra, four,  manhattan, found,       12000,  12,    38},
-    {"walls",         dijkstra, eight, manhattan, found,        9656,   8,    38},
-    {"walls",         a_star,   four,  manhattan, found,       12000,  12,    13},
-    {"walls",         a_star,   four,  octile,    found,       12000,  12,    22},
-    {"walls",         a_star,   eight, octile,    found,        9656,   8,     9},
-    {"walls",         a_star,   eight, manhattan, found,        9656,   8,     9},
-    // BFS takes the fewest steps, through the heavy terrain.
-    {"weighted",      bfs,      four,  manhattan, found,       17000,  11,    44},
-    {"weighted",      bfs,      eight, manhattan, found,       32280,   7,    40},
-    {"weighted",      dijkstra, four,  manhattan, found,       11000,  11,    24},
-    {"weighted",      dijkstra, eight, manhattan, found,        9242,   8,    23},
-    {"weighted",      a_star,   four,  manhattan, found,       11000,  11,    12},
-    {"weighted",      a_star,   four,  octile,    found,       11000,  11,    19},
-    {"weighted",      a_star,   eight, octile,    found,        9242,   8,    12},
-    {"weighted",      a_star,   eight, manhattan, found,        9242,   8,     9},
-    {"start_is_goal", bfs,      four,  manhattan, found,           0,   0,     1},
-    {"start_is_goal", bfs,      eight, manhattan, found,           0,   0,     1},
-    {"start_is_goal", dijkstra, four,  manhattan, found,           0,   0,     1},
-    {"start_is_goal", dijkstra, eight, manhattan, found,           0,   0,     1},
-    {"start_is_goal", a_star,   four,  manhattan, found,           0,   0,     1},
-    {"start_is_goal", a_star,   four,  octile,    found,           0,   0,     1},
-    {"start_is_goal", a_star,   eight, octile,    found,           0,   0,     1},
-    {"start_is_goal", a_star,   eight, manhattan, found,           0,   0,     1},
-    // every cell the start reaches, and not the goal.
-    {"no_path",       bfs,      four,  manhattan, unreachable,     0,   0,    26},
-    {"no_path",       bfs,      eight, manhattan, unreachable,     0,   0,    26},
-    {"no_path",       dijkstra, four,  manhattan, unreachable,     0,   0,    26},
-    {"no_path",       dijkstra, eight, manhattan, unreachable,     0,   0,    26},
-    {"no_path",       a_star,   four,  manhattan, unreachable,     0,   0,    26},
-    {"no_path",       a_star,   four,  octile,    unreachable,     0,   0,    26},
-    {"no_path",       a_star,   eight, octile,    unreachable,     0,   0,    26},
-    {"no_path",       a_star,   eight, manhattan, unreachable,     0,   0,    26},
-    // no corner cutting: 8-way movement can't cross the diagonal, so it goes round as 4-way does.
-    {"blocked",       bfs,      four,  manhattan, found,       10000,  10,    25},
-    {"blocked",       bfs,      eight, manhattan, found,       10000,  10,    26},
-    {"blocked",       dijkstra, four,  manhattan, found,       10000,  10,    25},
-    {"blocked",       dijkstra, eight, manhattan, found,       10000,  10,    26},
-    {"blocked",       a_star,   four,  manhattan, found,       10000,  10,    21},
-    {"blocked",       a_star,   four,  octile,    found,       10000,  10,    21},
-    {"blocked",       a_star,   eight, octile,    found,       10000,  10,    21},
-    {"blocked",       a_star,   eight, manhattan, found,       10000,  10,    21},
-    {"tiny",          bfs,      four,  manhattan, found,        1000,   1,     2},
-    {"tiny",          bfs,      eight, manhattan, found,        1000,   1,     2},
-    {"tiny",          dijkstra, four,  manhattan, found,        1000,   1,     2},
-    {"tiny",          dijkstra, eight, manhattan, found,        1000,   1,     2},
-    {"tiny",          a_star,   four,  manhattan, found,        1000,   1,     2},
-    {"tiny",          a_star,   four,  octile,    found,        1000,   1,     2},
-    {"tiny",          a_star,   eight, octile,    found,        1000,   1,     2},
-    {"tiny",          a_star,   eight, manhattan, found,        1000,   1,     2},
-    {"large",         bfs,      four,  manhattan, found,      996000, 510, 48760},
-    {"large",         bfs,      eight, manhattan, found,      881996, 368, 48758},
-    {"large",         dijkstra, four,  manhattan, found,      584000, 534, 48758},
-    {"large",         dijkstra, eight, manhattan, found,      499234, 404, 48758},
-    {"large",         a_star,   four,  manhattan, found,      584000, 536, 35827},
-    {"large",         a_star,   four,  octile,    found,      584000, 536, 42511},
-    {"large",         a_star,   eight, octile,    found,      499234, 404, 34842},
-    // manhattan overestimates diagonal steps, so under 8-way A* misses the minimum here.
-    {"large",         a_star,   eight, manhattan, found,      508610, 423,  3969},
-}};
-// clang-format on
+class CanonicalSearch : public testing::TestWithParam<fixtures::ExpectedRun> {};
 
-class CanonicalSearch : public testing::TestWithParam<Expected> {};
-
-TEST_P(CanonicalSearch, ReturnsTheExpectedResult) {
-    const Expected& want = GetParam();
+TEST_P(CanonicalSearch, ReturnsTheExpectedResultAndTrace) {
+    const fixtures::ExpectedRun& want = GetParam();
     const Grid grid = load(want.map);
-    const SearchResult result = run(grid, want.algorithm, want.movement, want.heuristic);
+    const SearchResult result = run(grid, {.algorithm = want.algorithm,
+                                           .movement = want.movement,
+                                           .heuristic = want.heuristic,
+                                           .record_trace = true});
     EXPECT_EQ(result.outcome, want.outcome) << pathfinding::to_string(result.outcome);
     EXPECT_EQ(result.path_cost, want.cost);
     EXPECT_EQ(result.path_length, want.length);
     EXPECT_EQ(result.expanded, want.expanded);
+    EXPECT_EQ(result.trace.size(), want.events);
+    EXPECT_EQ(pathfinding::fingerprint(result.trace), want.trace);
     expect_consistent(grid, want.movement, result);
 }
 
-INSTANTIATE_TEST_SUITE_P(Maps, CanonicalSearch, testing::ValuesIn(expected),
-                         [](const testing::TestParamInfo<Expected>& entry) {
-                             const Expected& e = entry.param;
+INSTANTIATE_TEST_SUITE_P(Maps, CanonicalSearch, testing::ValuesIn(fixtures::expected_runs()),
+                         [](const testing::TestParamInfo<fixtures::ExpectedRun>& entry) {
+                             const fixtures::ExpectedRun& e = entry.param;
                              std::string name(e.map);
                              name += "_" + std::string(pathfinding::to_string(e.algorithm));
                              name += e.movement == four ? "_4way" : "_8way";

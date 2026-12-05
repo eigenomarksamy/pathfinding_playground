@@ -20,11 +20,13 @@ add_executable(pathfinding_tests
   probe_test.cpp
   search_test.cpp
   status_test.cpp
+  trace_test.cpp
   version_test.cpp)
 target_link_libraries(pathfinding_tests PRIVATE pathfinding::engine pathfinding_warnings GTest::gtest_main)
-# the canonical test maps, read from the source tree, so no copy can drift from them.
+# the canonical test maps and the runs expected on them, read from the source tree, so no copy
+# can drift from them. the WebAssembly build's tests, in web/test/, read the same files.
 target_compile_definitions(pathfinding_tests PRIVATE
-  PATHFINDING_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures/maps")
+  PATHFINDING_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 include(GoogleTest)
 gtest_discover_tests(pathfinding_tests DISCOVERY_MODE PRE_TEST)

@@ -1,0 +1,80 @@
+# the expected result of every run on the canonical maps, which the native tests and the
+# WebAssembly build's tests both check, so the two builds pass the same fixtures.
+#
+# the costs are the minimum's for Dijkstra and A*, and the steps the fewest for BFS. every value
+# comes from a Python version of the grid, the generator and the searches that doesn't use the
+# engine and follows docs/architecture.md's rules, tie-breaking included, so it gives the same
+# expanded counts and traces too. `events` is the trace's length, and `trace` its fingerprint:
+# FNV-1a over each event's four little-endian bytes.
+#
+# one run a line, its fields apart by spaces, and a line starting with # a comment.
+#
+# its fields: map, algorithm, movement, heuristic, outcome, cost, length, expanded, events, trace.
+open          bfs       four_way  manhattan found         11000     11       40     80 da806c3044dc7901
+open          bfs       eight_way manhattan found          8656      7       40     80 2610093b70edbc31
+open          dijkstra  four_way  manhattan found         11000     11       40     80 da806c3044dc7901
+open          dijkstra  eight_way manhattan found          8656      7       40     80 032d90382a13aa75
+open          a_star    four_way  manhattan found         11000     11       12     33 952d2fdbe7b34206
+open          a_star    four_way  octile    found         11000     11       30     70 9cd7a73c0b0a8891
+open          a_star    eight_way octile    found          8656      7        8     33 1f3af2ba9f6728b3
+open          a_star    eight_way manhattan found          8656      7        8     33 1f3af2ba9f6728b3
+walls         bfs       four_way  manhattan found         12000     12       38     78 7ae3cef7c61ef37b
+walls         bfs       eight_way manhattan found          9656      8       39     80 7ed6f3e43fd429ef
+walls         dijkstra  four_way  manhattan found         12000     12       38     78 7ae3cef7c61ef37b
+walls         dijkstra  eight_way manhattan found          9656      8       38     79 dd2d0b6fb851b2db
+walls         a_star    four_way  manhattan found         12000     12       13     39 b7f2a62e74f17644
+walls         a_star    four_way  octile    found         12000     12       22     55 f3cfc6ffdb34b559
+walls         a_star    eight_way octile    found          9656      8        9     36 fd06fce64ef272e1
+walls         a_star    eight_way manhattan found          9656      8        9     36 fd06fce64ef272e1
+# BFS takes the fewest steps, through the heavy terrain.
+weighted      bfs       four_way  manhattan found         17000     11       44     89 6f77d37deafca6cd
+weighted      bfs       eight_way manhattan found         32280      7       40     85 5be3c4750af01f31
+weighted      dijkstra  four_way  manhattan found         11000     11       24     58 8e4da3f98fefe2d6
+weighted      dijkstra  eight_way manhattan found          9242      8       23     64 e3604b620128e0ad
+weighted      a_star    four_way  manhattan found         11000     11       12     36 7aad3afd5dd119f6
+weighted      a_star    four_way  octile    found         11000     11       19     47 a34c51d82b6c80b6
+weighted      a_star    eight_way octile    found          9242      8       12     44 e9f6fa286b1626b2
+weighted      a_star    eight_way manhattan found          9242      8        9     37 97ed92536eda7a97
+start_is_goal bfs       four_way  manhattan found             0      0        1      2 acc78b2f553401d2
+start_is_goal bfs       eight_way manhattan found             0      0        1      2 acc78b2f553401d2
+start_is_goal dijkstra  four_way  manhattan found             0      0        1      2 acc78b2f553401d2
+start_is_goal dijkstra  eight_way manhattan found             0      0        1      2 acc78b2f553401d2
+start_is_goal a_star    four_way  manhattan found             0      0        1      2 acc78b2f553401d2
+start_is_goal a_star    four_way  octile    found             0      0        1      2 acc78b2f553401d2
+start_is_goal a_star    eight_way octile    found             0      0        1      2 acc78b2f553401d2
+start_is_goal a_star    eight_way manhattan found             0      0        1      2 acc78b2f553401d2
+# every cell the start reaches, and not the goal.
+no_path       bfs       four_way  manhattan unreachable       0      0       26     52 c27b4c3b82883e21
+no_path       bfs       eight_way manhattan unreachable       0      0       26     52 072f6ba5d6b9e481
+no_path       dijkstra  four_way  manhattan unreachable       0      0       26     52 c27b4c3b82883e21
+no_path       dijkstra  eight_way manhattan unreachable       0      0       26     52 b744258ee12125f5
+no_path       a_star    four_way  manhattan unreachable       0      0       26     55 68f8ef5c886d1f38
+no_path       a_star    four_way  octile    unreachable       0      0       26     52 1f61bb7284df260d
+no_path       a_star    eight_way octile    unreachable       0      0       26     61 cd7404f23742e4a0
+no_path       a_star    eight_way manhattan unreachable       0      0       26     61 700e38bbb56c4b20
+# no corner cutting: 8-way movement can't cross the diagonal, so it goes round as 4-way does.
+blocked       bfs       four_way  manhattan found         10000     10       25     52 615a85206fa69dc9
+blocked       bfs       eight_way manhattan found         10000     10       26     56 c838b2e64eeabd96
+blocked       dijkstra  four_way  manhattan found         10000     10       25     52 615a85206fa69dc9
+blocked       dijkstra  eight_way manhattan found         10000     10       26     56 a2301b1a6a84d732
+blocked       a_star    four_way  manhattan found         10000     10       21     48 f790c14b9e699058
+blocked       a_star    four_way  octile    found         10000     10       21     45 e557b42f93f871cf
+blocked       a_star    eight_way octile    found         10000     10       21     50 7afab189282e5839
+blocked       a_star    eight_way manhattan found         10000     10       21     50 78d8bec8d77864e1
+tiny          bfs       four_way  manhattan found          1000      1        2      4 73b5e65c811dfd95
+tiny          bfs       eight_way manhattan found          1000      1        2      4 73b5e65c811dfd95
+tiny          dijkstra  four_way  manhattan found          1000      1        2      4 73b5e65c811dfd95
+tiny          dijkstra  eight_way manhattan found          1000      1        2      4 73b5e65c811dfd95
+tiny          a_star    four_way  manhattan found          1000      1        2      4 73b5e65c811dfd95
+tiny          a_star    four_way  octile    found          1000      1        2      4 73b5e65c811dfd95
+tiny          a_star    eight_way octile    found          1000      1        2      4 73b5e65c811dfd95
+tiny          a_star    eight_way manhattan found          1000      1        2      4 73b5e65c811dfd95
+large         bfs       four_way  manhattan found        996000    510    48760  97521 36269fe4026ae76d
+large         bfs       eight_way manhattan found        881996    368    48758  97519 f9a9d1b492145b87
+large         dijkstra  four_way  manhattan found        584000    534    48758  97519 8832f9dc5b01edd7
+large         dijkstra  eight_way manhattan found        499234    404    48758 101153 d8fa35c9e0cdc776
+large         a_star    four_way  manhattan found        584000    536    35827  76791 6c7daf85eda9db29
+large         a_star    four_way  octile    found        584000    536    42511  87335 cc8776c27f31c4fc
+large         a_star    eight_way octile    found        499234    404    34842  79556 8ce6f9ec5941840f
+# manhattan overestimates diagonal steps, so under 8-way A* misses the minimum here.
+large         a_star    eight_way manhattan found        508610    423     3969  10285 3540c8b6de6a01f6

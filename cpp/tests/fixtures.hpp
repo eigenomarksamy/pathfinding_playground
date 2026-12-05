@@ -3,12 +3,15 @@
 
 #include "pathfinding/generate.hpp"
 #include "pathfinding/grid.hpp"
+#include "pathfinding/search.hpp"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 // the canonical test maps every algorithm is tested on. each is a map text file in
 // cpp/tests/fixtures/maps/, except the large one, which is generated from a fixed seed, so a
@@ -39,6 +42,30 @@ inline constexpr std::uint64_t large_map_fingerprint = 0xb8f15fb9075471aaULL;
 
 // the text of the named map's file, or nothing when it can't be read.
 [[nodiscard]] std::optional<std::string> read_map_text(std::string_view name);
+
+// the named canonical map, "large" being generated, or nothing when it can't be loaded.
+[[nodiscard]] std::optional<Grid> load_map(std::string_view name);
+
+// a run's expected result, a line of cpp/tests/fixtures/runs.txt, which says where its values
+// come from. the WebAssembly build's tests check the same lines.
+struct ExpectedRun {
+    std::string map;
+    Algorithm algorithm = Algorithm::bfs;
+    Movement movement = Movement::four_way;
+    Heuristic heuristic = Heuristic::manhattan;
+    Outcome outcome = Outcome::found;
+    std::uint64_t cost = 0;
+    std::uint32_t length = 0;
+    std::uint32_t expanded = 0;
+    std::size_t events = 0;  // the trace's length
+    std::uint64_t trace = 0; // the trace's fingerprint
+};
+
+// every run in runs.txt, or nothing when the file can't be read or a line can't be parsed.
+[[nodiscard]] std::optional<std::vector<ExpectedRun>> read_expected_runs();
+
+// the runs, or none, for a parameterized test, whose own test checks how many there are.
+[[nodiscard]] std::vector<ExpectedRun> expected_runs();
 
 } // namespace pathfinding::fixtures
 

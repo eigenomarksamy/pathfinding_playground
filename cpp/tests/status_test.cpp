@@ -12,7 +12,7 @@ using pathfinding::Status;
 
 TEST(Status, EveryValueHasItsOwnName) {
     std::set<std::string_view> names;
-    for (std::uint8_t value = 0; value <= static_cast<std::uint8_t>(Status::duplicate_goal);
+    for (std::uint8_t value = 0; value <= static_cast<std::uint8_t>(Status::wrong_cell_count);
          ++value) {
         const std::string_view name = pathfinding::to_string(static_cast<Status>(value));
         EXPECT_NE(name, "unknown") << int{value};

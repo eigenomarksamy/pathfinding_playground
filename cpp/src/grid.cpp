@@ -3,6 +3,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <utility>
 
 namespace pathfinding {
 
@@ -67,6 +69,32 @@ Status Grid::reset(Extent extent) {
                   static_cast<std::uint8_t>(min_weight));
     start_ = {.x = 0, .y = 0};
     goal_ = {.x = extent.width - 1, .y = extent.height - 1};
+    return Status::ok;
+}
+
+Status Grid::assign(Extent extent, std::span<const std::uint8_t> cells, Coord start, Coord goal) {
+    if (!is_valid(extent)) {
+        return Status::invalid_size;
+    }
+    if (cells.size() !=
+        static_cast<std::size_t>(extent.width) * static_cast<std::size_t>(extent.height)) {
+        return Status::wrong_cell_count;
+    }
+    for (const std::uint8_t cell : cells) {
+        if (cell > max_weight) {
+            return Status::invalid_weight;
+        }
+    }
+    Grid grid;
+    grid.extent_ = extent;
+    grid.cells_.assign(cells.begin(), cells.end());
+    if (const Status status = grid.set_start(start); status != Status::ok) {
+        return status;
+    }
+    if (const Status status = grid.set_goal(goal); status != Status::ok) {
+        return status;
+    }
+    *this = std::move(grid);
     return Status::ok;
 }
 

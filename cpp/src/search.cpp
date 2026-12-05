@@ -1,5 +1,7 @@
 #include "pathfinding/search.hpp"
 
+#include "pathfinding/trace.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <compare>
@@ -31,13 +33,29 @@ struct Entry {
     friend auto operator<=>(const Entry&, const Entry&) = default;
 };
 
-// a run's working state, one slot per cell, by the cell's index.
+// a run's working state, one slot per cell, by the cell's index, and its trace.
 struct Book {
-    explicit Book(std::size_t cells) : cost(cells, unreached), parent(cells, no_parent) {}
+    Book(std::size_t cells, bool record)
+        : cost(cells, unreached), parent(cells, no_parent), recording(record) {}
 
     std::vector<std::uint64_t> cost; // the cheapest known cost from the start
     std::vector<std::size_t> parent; // the cell that cost came through
     std::uint32_t expanded = 0;
+    bool recording = false;
+    Trace trace;
+
+    void open(std::size_t cell) {
+        if (recording) {
+            trace.push_back(pack_event(EventKind::opened, cell));
+        }
+    }
+
+    void expand(std::size_t cell) {
+        ++expanded;
+        if (recording) {
+            trace.push_back(pack_event(EventKind::expanded, cell));
+        }
+    }
 };
 
 bool cancelled(const SearchOptions& options) {
@@ -57,12 +75,13 @@ Outcome breadth_first(const Grid& grid, const SearchOptions& options, Book& book
     queue.reserve(grid.cell_count());
     book.cost[start] = 0;
     queue.push_back(start);
+    book.open(start);
     for (std::size_t head = 0; head < queue.size(); ++head) {
         if (cancelled(options)) {
             return Outcome::cancelled;
         }
         const std::size_t cell = queue[head];
-        ++book.expanded;
+        book.expand(cell);
         if (cell == goal) {
             return Outcome::found;
         }
@@ -74,6 +93,7 @@ Outcome breadth_first(const Grid& grid, const SearchOptions& options, Book& book
             book.cost[to] = book.cost[cell] + step.cost;
             book.parent[to] = cell;
             queue.push_back(to);
+            book.open(to);
         }
     }
     return Outcome::unreachable;
@@ -95,6 +115,7 @@ Outcome best_first(const Grid& grid, const SearchOptions& options, Book& book) {
 
     book.cost[start] = 0;
     frontier.push({.f = h(start), .h = h(start), .order = order++, .cell = start});
+    book.open(start);
     while (!frontier.empty()) {
         const Entry top = frontier.top();
         frontier.pop();
@@ -105,7 +126,7 @@ Outcome best_first(const Grid& grid, const SearchOptions& options, Book& book) {
             return Outcome::cancelled;
         }
         settled[top.cell] = 1;
-        ++book.expanded;
+        book.expand(top.cell);
         if (top.cell == goal) {
             return Outcome::found;
         }
@@ -120,6 +141,7 @@ Outcome best_first(const Grid& grid, const SearchOptions& options, Book& book) {
             const std::uint64_t estimate_left = h(to);
             frontier.push(
                 {.f = cost + estimate_left, .h = estimate_left, .order = order++, .cell = to});
+            book.open(to);
         }
     }
     return Outcome::unreachable;
@@ -156,7 +178,7 @@ Status search(const Grid& grid, const SearchOptions& options, SearchResult& out)
         return Status::invalid_option;
     }
     const auto began = std::chrono::steady_clock::now();
-    Book book(grid.cell_count());
+    Book book(grid.cell_count(), options.record_trace);
     SearchResult result;
     result.outcome = options.algorithm == Algorithm::bfs ? breadth_first(grid, options, book)
                                                          : best_first(grid, options, book);
@@ -170,6 +192,7 @@ Status search(const Grid& grid, const SearchOptions& options, SearchResult& out)
         std::ranges::reverse(result.path);
         result.path_length = static_cast<std::uint32_t>(result.path.size() - 1);
     }
+    result.trace = std::move(book.trace);
     result.compute_time = std::chrono::duration_cast<std::chrono::nanoseconds>(
         std::chrono::steady_clock::now() - began);
     out = std::move(result);

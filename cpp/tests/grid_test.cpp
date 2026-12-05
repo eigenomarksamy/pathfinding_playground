@@ -153,6 +153,53 @@ TEST(GridTerrain, MovesTheStartAndTheGoal) {
     EXPECT_EQ(grid.set_wall({2, 2}), Status::ok);
 }
 
+TEST(GridAssign, TakesAWholeGridAtOnce) {
+    // 3 x 2: a wall, then weights, the start at (1, 0) and the goal at (2, 1).
+    const std::vector<std::uint8_t> cells{0, 1, 2, 9, 1, 3};
+    Grid grid;
+    ASSERT_EQ(grid.assign({3, 2}, cells, {1, 0}, {2, 1}), Status::ok);
+    EXPECT_EQ(grid.extent(), (Extent{3, 2}));
+    EXPECT_EQ(grid.start(), (Coord{1, 0}));
+    EXPECT_EQ(grid.goal(), (Coord{2, 1}));
+    EXPECT_TRUE(grid.is_wall({0, 0}));
+    EXPECT_EQ(grid.weight({0, 1}), 9);
+    EXPECT_EQ(std::vector<std::uint8_t>(grid.cells().begin(), grid.cells().end()), cells);
+}
+
+TEST(GridAssign, EqualsTheGridItsCellsCameFrom) {
+    Grid made = open_grid(4, 3);
+    ASSERT_EQ(made.set_wall({1, 1}), Status::ok);
+    ASSERT_EQ(made.set_weight({2, 0}, 7), Status::ok);
+    ASSERT_EQ(made.set_start({0, 2}), Status::ok);
+    Grid copy;
+    ASSERT_EQ(copy.assign(made.extent(), made.cells(), made.start(), made.goal()), Status::ok);
+    EXPECT_EQ(copy, made);
+    EXPECT_EQ(fingerprint(copy), fingerprint(made));
+}
+
+TEST(GridAssign, RejectsWhatTheGridCantHoldAndKeepsItself) {
+    Grid grid = open_grid(2, 2);
+    ASSERT_EQ(grid.set_wall({1, 0}), Status::ok);
+    const Grid before = grid;
+    const std::vector<std::uint8_t> four{1, 1, 1, 1};
+    EXPECT_EQ(grid.assign({0, 4}, {}, {0, 0}, {0, 0}), Status::invalid_size);
+    EXPECT_EQ(grid.assign({max_side + 1, 1}, four, {0, 0}, {0, 0}), Status::invalid_size);
+    EXPECT_EQ(grid.assign({2, 2}, std::vector<std::uint8_t>{1, 1, 1}, {0, 0}, {1, 1}),
+              Status::wrong_cell_count);
+    EXPECT_EQ(grid.assign({1, 3}, four, {0, 0}, {0, 2}), Status::wrong_cell_count);
+    EXPECT_EQ(grid.assign({2, 2}, std::vector<std::uint8_t>{1, 10, 1, 1}, {0, 0}, {1, 1}),
+              Status::invalid_weight);
+    EXPECT_EQ(grid.assign({2, 2}, std::vector<std::uint8_t>{1, 255, 1, 1}, {0, 0}, {1, 1}),
+              Status::invalid_weight);
+    EXPECT_EQ(grid.assign({2, 2}, four, {2, 0}, {1, 1}), Status::out_of_bounds);
+    EXPECT_EQ(grid.assign({2, 2}, four, {0, 0}, {1, -1}), Status::out_of_bounds);
+    EXPECT_EQ(grid.assign({2, 2}, std::vector<std::uint8_t>{0, 1, 1, 1}, {0, 0}, {1, 1}),
+              Status::on_wall);
+    EXPECT_EQ(grid.assign({2, 2}, std::vector<std::uint8_t>{1, 1, 1, 0}, {0, 0}, {1, 1}),
+              Status::on_wall);
+    EXPECT_EQ(grid, before);
+}
+
 TEST(GridNeighbors, FourWayStepsNorthEastSouthWestAtUnitCost) {
     const Grid grid = open_grid(3, 3);
     const std::vector<Step> expected{

@@ -32,6 +32,8 @@ std::string_view to_string(Status status) noexcept {
         return "duplicate_start";
     case Status::duplicate_goal:
         return "duplicate_goal";
+    case Status::wrong_cell_count:
+        return "wrong_cell_count";
     }
     return "unknown";
 }

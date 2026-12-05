@@ -3,6 +3,7 @@
 
 #include "pathfinding/grid.hpp"
 #include "pathfinding/status.hpp"
+#include "pathfinding/trace.hpp"
 
 #include <chrono>
 #include <cstdint>
@@ -44,6 +45,8 @@ struct SearchOptions {
     Algorithm algorithm = Algorithm::a_star;
     Movement movement = Movement::four_way;
     Heuristic heuristic = Heuristic::manhattan; // A*'s alone, and ignored by the others
+    // record the run's trace in SearchResult::trace. its time counts in the compute time.
+    bool record_trace = false;
     // empty: the run is never cancelled. the braces let a designated initializer leave it out
     // under GCC 12's -Wmissing-field-initializers, which clang-tidy can't know.
     CancelCheck cancel{}; // NOLINT(readability-redundant-member-init)
@@ -59,7 +62,8 @@ enum class Outcome : std::uint8_t {
     cancelled = 2,   // the cancel check stopped the run
 };
 
-// a run's path and metrics. only `compute_time` differs between two runs of the same search.
+// a run's path, metrics and trace. only `compute_time` differs between two runs of the same
+// search.
 struct SearchResult {
     Outcome outcome = Outcome::unreachable;
     std::vector<Coord> path;       // the start to the goal, both included, when found, else empty
@@ -67,6 +71,11 @@ struct SearchResult {
     std::uint32_t path_length = 0; // the path's steps, one fewer than its cells
     std::uint32_t expanded = 0;    // the cells taken off the frontier and settled, the goal too
     std::chrono::nanoseconds compute_time{0}; // the search's own time, apart from any drawing
+    // the run's events in order, when SearchOptions::record_trace asked for them, else empty: an
+    // opened event for each cell put on the frontier, the start first, and an expanded event
+    // for each cell settled, so the expanded events number `expanded`. a stale frontier entry
+    // makes none, and a found run's last event expands the goal.
+    Trace trace;
 };
 
 // searches `grid` from its start to its goal. `out` is left unchanged unless the status is ok:

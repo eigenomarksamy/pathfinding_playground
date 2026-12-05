@@ -70,6 +70,35 @@ constexpr pathfinding::Generation large_map{
     .weighted_percent = 15,
 };
 
+// times `runs` runs of one search from their own compute times, and prints its line.
+bool time_search(const pathfinding::Grid& grid, const pathfinding::SearchOptions& options,
+                 std::uint32_t runs) {
+    pathfinding::SearchResult result;
+    std::chrono::nanoseconds total{0};
+    for (std::uint32_t i = 0; i < runs; ++i) {
+        if (pathfinding::search(grid, options, result) != pathfinding::Status::ok) {
+            std::cerr << "search failed\n";
+            return false;
+        }
+        total += result.compute_time;
+    }
+    std::cout << "search " << pathfinding::to_string(options.algorithm)
+              << (options.movement == pathfinding::Movement::four_way ? " 4-way" : " 8-way");
+    if (options.algorithm == pathfinding::Algorithm::a_star) {
+        std::cout << " " << pathfinding::to_string(options.heuristic);
+    }
+    std::cout << (options.record_trace ? " traced" : "") << " " << grid.width() << "x"
+              << grid.height() << ": " << runs << " runs, " << (total.count() / runs)
+              << " ns each, " << pathfinding::to_string(result.outcome) << ", cost "
+              << result.path_cost << ", " << result.path_length << " steps, " << result.expanded
+              << " expanded";
+    if (options.record_trace) {
+        std::cout << ", " << result.trace.size() << " events";
+    }
+    std::cout << '\n';
+    return true;
+}
+
 bool time_searches(std::uint32_t iterations) {
     using pathfinding::Algorithm;
     using pathfinding::Movement;
@@ -81,32 +110,20 @@ bool time_searches(std::uint32_t iterations) {
     }
     const std::uint32_t runs = (iterations + iterations_per_search - 1) / iterations_per_search;
     constexpr std::array algorithms{Algorithm::bfs, Algorithm::dijkstra, Algorithm::a_star};
+    // each search alone, then with its trace recorded, as the app asks for it.
     for (const Movement movement : {Movement::four_way, Movement::eight_way}) {
         for (const Algorithm algorithm : algorithms) {
-            const pathfinding::SearchOptions options{
-                .algorithm = algorithm,
-                .movement = movement,
-                .heuristic = pathfinding::default_heuristic(movement),
-            };
-            pathfinding::SearchResult result;
-            std::chrono::nanoseconds total{0};
-            for (std::uint32_t i = 0; i < runs; ++i) {
-                if (pathfinding::search(grid, options, result) != pathfinding::Status::ok) {
-                    std::cerr << "search failed\n";
+            for (const bool traced : {false, true}) {
+                const pathfinding::SearchOptions options{
+                    .algorithm = algorithm,
+                    .movement = movement,
+                    .heuristic = pathfinding::default_heuristic(movement),
+                    .record_trace = traced,
+                };
+                if (!time_search(grid, options, runs)) {
                     return false;
                 }
-                total += result.compute_time;
             }
-            std::cout << "search " << pathfinding::to_string(algorithm)
-                      << (movement == Movement::four_way ? " 4-way" : " 8-way");
-            if (algorithm == Algorithm::a_star) {
-                std::cout << " " << pathfinding::to_string(options.heuristic);
-            }
-            std::cout << " " << grid.width() << "x" << grid.height() << ": " << runs << " runs, "
-                      << (total.count() / runs) << " ns each, "
-                      << pathfinding::to_string(result.outcome) << ", cost " << result.path_cost
-                      << ", " << result.path_length << " steps, " << result.expanded
-                      << " expanded\n";
         }
     }
     return true;

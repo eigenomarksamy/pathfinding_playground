@@ -2,7 +2,7 @@
 
 # pathfinding playground: Claude instructions
 
-pathfinding playground is an interactive laboratory for graph search: users build a map, pick a solver, watch its decisions step by step, and compare how algorithms find a route. the search runs in a C++20 engine, compiled to WebAssembly for a React and TypeScript app, and natively for tests and benchmarks. it is one of three C++ labs, with `signal_lab` and `gravity_engine`. the bootstrap's builds, checks and deploy are in place, and the engine has M7's grid and canonical test maps, and M8's BFS, Dijkstra and A* with their metrics. the app still draws the bootstrap's probe until M9's interface and M10's editor bring the grid to it. it deploys to `paths.eigenomar.com`.
+pathfinding playground is an interactive laboratory for graph search: users build a map, pick a solver, watch its decisions step by step, and compare how algorithms find a route. the search runs in a C++20 engine, compiled to WebAssembly for a React and TypeScript app, and natively for tests and benchmarks. it is one of three C++ labs, with `signal_lab` and `gravity_engine`. the bootstrap's builds, checks and deploy are in place, and the engine has M7's grid and canonical test maps, M8's BFS, Dijkstra and A* with their metrics, and M9's search trace and the interface that hands the app a grid, a run and its trace. the app still draws the bootstrap's probe until M10's editor brings the grid to it. it deploys to `paths.eigenomar.com`.
 
 ## commands
 
@@ -13,7 +13,7 @@ the README lists what to install on each platform. every command works on Window
 - **web setup and checks:** `npm ci`, then `npm run check` (TypeScript, Prettier's check and Vitest, whose adapter tests load the real module), and `npm run format` to fix the format.
 - **run:** `npm run dev` serves the app at `http://localhost:5173`, and `npm run build` writes the production build to `web/dist/`.
 - **C++ lint:** `uv run scripts/lint.py`, or `--fix` to format first. clang-tidy runs when a Ninja build's compile database is there, and always in CI.
-- **benchmark:** `pathfinding_benchmark` in the native build's `benchmarks/` folder times the probe and each search, apart from any drawing.
+- **benchmark:** `pathfinding_benchmark` in the native build's `benchmarks/` folder times the probe and each search, with and without its trace, apart from any drawing.
 - **before pushing:** the native workflow, `npm run wasm`, `npm run check`, `npm run build` and `uv run scripts/lint.py`. on Windows, check the tests from a lowercase `c:` too: in `cmd`, `cd /d` into the clone with the drive spelled `c:`, then run `ctest --preset windows-msvc` and, in `web/`, `npm test`. PowerShell's `Set-Location` turns the drive letter into `C:`, so it can't check this.
 
 ## plan

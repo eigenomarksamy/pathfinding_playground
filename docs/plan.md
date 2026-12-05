@@ -2,7 +2,7 @@
 
 an interactive laboratory for graph search. users create maps, select a solver, observe its decisions, and compare how quickly and efficiently algorithms find a route. the search runs in C++20, compiled to WebAssembly for the browser and natively for tests and benchmarks, with no server. it deploys to `paths.eigenomar.com`.
 
-the bootstrap, B1, is done: the builds, checks and deploy are in place. M7 and M8 are done too: the engine has its grid, its map text and its seeded maps, with the canonical test maps, and BFS, Dijkstra and A* with their metrics, while the app still draws B1's probe until M9 and M10. this plan holds the bootstrap (B1), the MVP (M7–M11) phase 2 (L15–L19 and L6), the adoption of the ecosystem's standards (DOC8, SCM8, MIG8), and the shared decisions they rely on. the playground is the first of three C++ labs, with `signal_lab` and `gravity_engine`, each in its own repository: they reuse its bootstrap approach, not its code. work across the three, such as their release order or a library they might later share, is coordinated in the ecosystem, not planned here.
+the bootstrap, B1, is done: the builds, checks and deploy are in place. M7, M8 and M9 are done too: the engine has its grid, its map text and its seeded maps, with the canonical test maps, BFS, Dijkstra and A* with their metrics, and each run's trace, with the interface that hands the app a grid, a run and its trace, while the app still draws B1's probe until M10. this plan holds the bootstrap (B1), the MVP (M7–M11) phase 2 (L15–L19 and L6), the adoption of the ecosystem's standards (DOC8, SCM8, MIG8), and the shared decisions they rely on. the playground is the first of three C++ labs, with `signal_lab` and `gravity_engine`, each in its own repository: they reuse its bootstrap approach, not its code. work across the three, such as their release order or a library they might later share, is coordinated in the ecosystem, not planned here.
 
 ## how this plan works
 
@@ -65,7 +65,7 @@ every app under eigenomar.com shows the same tab icon, eigenomar.com's lambda wi
 | [B1](#b1) | bootstrap: native, WebAssembly and web, built and deployed from GitHub Actions | xl | none | done |
 | [M7](#m7) | core grid and test fixtures | m | B1 | done |
 | [M8](#m8) | BFS, Dijkstra and A*, with heuristics and metrics | m | M7 | done |
-| [M9](#m9) | compact event trace and Wasm interface | m | M8 | todo |
+| [M9](#m9) | compact event trace and Wasm interface | m | M8 | done |
 | [M10](#m10) | grid editor, animation, controls and example maps | l | M9 | todo |
 | [M11](#m11) | release: accessibility, tests, deployment and README | m | M10 | todo |
 | [L15](#l15) | bidirectional search and weighted A* | m | M11 | todo |
@@ -193,6 +193,12 @@ metrics + reproducible map generation
   - the trace crosses the Wasm boundary in bounded batches, never one call per explored node.
   - the native and WebAssembly builds pass the same correctness fixtures.
   - invalid input from the app comes back through the adapter as a typed error, not a crash.
+- **result, 5 december 2026:** done. [docs/architecture.md](architecture.md#the-trace) states the trace, and [the boundary](architecture.md#the-boundary) the interface:
+  - **the trace** (`trace.hpp`): with `record_trace`, a run records an `opened` event for each frontier push and an `expanded` event for each cell settled, in order, each packed into 32 bits, its kind and its cell's index. a step of the replay is an expansion and the cells it opened, so M10 draws the frontier, the visited cells and the path from the trace alone. `fingerprint` hashes a trace alike everywhere.
+  - **the interface:** `parseMap`, `generateMap` and `search` take and give a whole grid as one `Uint8Array`, `search` gives the path as one `Uint32Array` and keeps the trace, and `traceBatch` hands it over 16,384 events at a time, which the adapter reads into one array before `search` returns. the enums cross as their names. `Grid::assign`, with a new status, `wrong_cell_count`, takes the app's grid. the search's cancel check is the app's expansion limit, a run stopped by it reporting `cancelled`. `isAdmissible` and `defaultHeuristic` cross too, so M10 explains the heuristics from the engine's rules.
+  - **the done-whens:** one seed gives one trace: 20 seeded 40 × 30 maps, each generated twice and searched under every option, give identical traces, natively, and the adapter's tests check it through the module. `cpp/tests/fixtures/runs.txt` holds every run's outcome, cost, length, expanded count, trace length and trace fingerprint on the canonical maps, from a Python version of the searches that doesn't use the engine, which gives back M8's values too, and the native tests and the WebAssembly build's tests, which read the same map files, check all 64 lines. a trace crosses in batches of at most 16,384 events, seven calls for the `large` map's longest, and a test reads one past six batches. invalid grids, options and map text come back as an `EngineError` named for the engine's status or as `invalid_input`, through the real module, and a module that throws or answers oddly as `unexpected`, through fakes.
+  - **its cost:** recording the trace adds 0.3 to 0.6 ms to a search on `large` on MSVC's optimized build, which the benchmark now times. through the module in Node, a search on `large` takes 2.2 to 7.4 ms, and handing over its trace about 0.35 ms more.
+  - **checked on Windows:** 171 native tests on MSVC and on MinGW-w64 GCC with Ninja, the same from `c:\` and `C:\`. the WebAssembly build with `emsdk` 7.0.1, `npm run check` (91 tests, the same from `c:\`), `npm run build`, and the lint, clang-tidy included, against the MinGW build. Emscripten's Clang asks every field of a designated initializer to be named, so the bindings build their error replies field by field.
 
 <a id="m10"></a>
 
@@ -305,6 +311,7 @@ a third standard, `meta-eigenomar` ST3, makes GitHub's issues the home of every 
 
 ## log
 
+- 2026-12-05 · M9 · done: each run's trace of opened and expanded events, packed 32 bits an event, and the Embind interface that hands the app a grid, a run and its trace in batches of at most 16,384 events, through the typed adapter. `runs.txt` pins every canonical run's trace, checked against a Python version of the searches, and the native and WebAssembly builds both check it. invalid input comes back as a typed error. checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint.
 - 2026-11-30 · M8 · done at a343365, whose CI run passed and deployed: BFS, Dijkstra and A\* with Manhattan and octile, each run's path, cost, length, expanded count, compute time and outcome, and a cancel check, pinned on every canonical map against a Python version of the rules, and checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint. the benchmark times the searches too.
 - 2026-11-28 · M7 · done at 163aa3c, whose CI run passed and deployed: the grid, its integer costs and no-corner-cutting rule, map text, seeded maps and the canonical test maps, checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint. clang-tidy's header filter now matches Windows paths too.
 - 2026-11-27 · plan · added MIG8, in a new lane, at the owner's request: this repository's cutover to GitHub as the home of its backlog, the ecosystem's standard `meta-eigenomar` ST3, whose decisions were made that day. it needs ST3, so its issue waits as `blocked`.

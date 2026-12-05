@@ -6,6 +6,7 @@ add_library(pathfinding_engine STATIC
   src/probe.cpp
   src/search.cpp
   src/status.cpp
+  src/trace.cpp
   src/version.cpp)
 add_library(pathfinding::engine ALIAS pathfinding_engine)
 target_include_directories(pathfinding_engine PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)

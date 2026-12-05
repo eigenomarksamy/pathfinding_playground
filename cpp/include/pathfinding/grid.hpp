@@ -96,6 +96,15 @@ class Grid {
     // left and the goal at the bottom right. an invalid extent leaves the grid unchanged.
     [[nodiscard]] Status reset(Extent extent);
 
+    // makes this the grid `cells` describes, row by row as cells() hands them out: 0 for a wall
+    // and a weight from min_weight to max_weight otherwise, with the start and the goal on open
+    // cells. it is how a whole grid comes in at once, as from the app. the grid is left unchanged
+    // unless it returns ok: invalid_size for the extent, wrong_cell_count when `cells` doesn't
+    // fill it, invalid_weight for a byte above max_weight, out_of_bounds for a start or a goal
+    // outside it, and on_wall for one on a wall.
+    [[nodiscard]] Status assign(Extent extent, std::span<const std::uint8_t> cells, Coord start,
+                                Coord goal);
+
     [[nodiscard]] Extent extent() const noexcept { return extent_; }
     [[nodiscard]] std::int32_t width() const noexcept { return extent_.width; }
     [[nodiscard]] std::int32_t height() const noexcept { return extent_.height; }
