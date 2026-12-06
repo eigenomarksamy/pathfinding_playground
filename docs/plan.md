@@ -2,7 +2,7 @@
 
 an interactive laboratory for graph search. users create maps, select a solver, observe its decisions, and compare how quickly and efficiently algorithms find a route. the search runs in C++20, compiled to WebAssembly for the browser and natively for tests and benchmarks, with no server. it deploys to `paths.eigenomar.com`.
 
-the bootstrap, B1, is done: the builds, checks and deploy are in place. M7, M8 and M9 are done too: the engine has its grid, its map text and its seeded maps, with the canonical test maps, BFS, Dijkstra and A* with their metrics, and each run's trace, with the interface that hands the app a grid, a run and its trace, while the app still draws B1's probe until M10. this plan holds the bootstrap (B1), the MVP (M7–M11) phase 2 (L15–L19 and L6), the adoption of the ecosystem's standards (DOC8, SCM8, MIG8), and the shared decisions they rely on. the playground is the first of three C++ labs, with `signal_lab` and `gravity_engine`, each in its own repository: they reuse its bootstrap approach, not its code. work across the three, such as their release order or a library they might later share, is coordinated in the ecosystem, not planned here.
+the bootstrap, B1, is done: the builds, checks and deploy are in place. M7, M8 and M9 are done too: the engine has its grid, its map text and its seeded maps, with the canonical test maps, BFS, Dijkstra and A* with their metrics, and each run's trace, with the interface that hands the app a grid, a run and its trace, while the app still draws B1's probe until M10. this plan holds the bootstrap (B1), the MVP (M7–M11) phase 2 (L15–L19, L6 and L31), the adoption of the ecosystem's standards (DOC8, SCM8, MIG8), and the shared decisions they rely on. the playground is the first of three C++ labs, with `signal_lab` and `gravity_engine`, each in its own repository: they reuse its bootstrap approach, not its code. work across the three, such as their release order or a library they might later share, is coordinated in the ecosystem, not planned here.
 
 ## how this plan works
 
@@ -74,6 +74,7 @@ every app under eigenomar.com shows the same tab icon, eigenomar.com's lambda wi
 | [L18](#l18) | comparison mode | m | M11 | todo |
 | [L19](#l19) | continuous motion planning with RRT and RRT* | l | M11 | todo |
 | [L6](#l6) | text execution trace and grid descriptions | m | M11 | todo |
+| [L31](#l31) | the lessons behind the lab's C++ | s | M11, `modern_cpp_course` S7 | todo |
 | [DOC8](#doc8) | the lab's documents | tbd | `meta-eigenomar` ST1 | todo |
 | [SCM8](#scm8) | the ecosystem's SCM strategy | tbd | `meta-eigenomar` ST2 | todo |
 | [MIG8](#mig8) | the backlog moves into GitHub issues | xs | `meta-eigenomar` ST3 | todo |
@@ -279,6 +280,15 @@ not MVP. it starts once the MVP is released ([M11](#m11)), and keeps the advance
 - **needs:** M11.
 - **done when:** a run's trace can be read step by step as text, and the grid has a text description of its start, goal, walls and terrain, both reachable by keyboard and by a screen reader.
 
+<a id="l31"></a>
+
+### L31 · the lessons behind the lab's C++
+
+- **do:** link the lessons of the modern C++ course at `cpp.eigenomar.com` that explain the C++ this lab's engine is built with, such as RAII and ownership, `const` correctness and `std::span`, from the README and the app's about panel. pick a short list from the engine as released, each lesson with a line on where the lab uses it, and link each by its stable address, `https://cpp.eigenomar.com/lesson/<id>/`, which `modern_cpp_course` S7 adds. the course links back to the lab from those lessons in its own ticket, `modern_cpp_course` S8, which reads this ticket's result for the list.
+- **needs:** M11, and the course's stable lesson addresses, `modern_cpp_course` S7.
+- **done when:** the README and the about panel list the same lessons, each with its line, and each link opens its lesson at `cpp.eigenomar.com`. the result lists the lessons' ids. the app's checks pass, and CI passes on `main`.
+- **out of scope:** teaching C++ in the lab beyond its one-line notes.
+
 ## ecosystem standards
 
 the ecosystem's contract, in `meta-eigenomar`, is adding two standards that every repository adopts: the documents each one keeps, and how each one manages its source and delivers it. DOC8 and SCM8 adopt them here, each once its standard is designed. until then, their issues stay in the backlog. neither needs B1, and B1 needs neither.
@@ -311,6 +321,7 @@ a third standard, `meta-eigenomar` ST3, makes GitHub's issues the home of every 
 
 ## log
 
+- 2026-12-06 · plan · added L31, from the owner's idea: "links between the modern C++ labs (`pathfinding_playground`, `signal_lab`, `gravity_engine`) and `modern_cpp_course`: a lesson can point to a lab that applies it, and a lab's documentation to the lessons behind its C++." it links the lessons behind the engine's C++ once the MVP is released, by the course's stable lesson addresses (`modern_cpp_course` S7), and the course links back from them (`modern_cpp_course` S8). it needs M11 and S7, so its issue, #16, waits as `blocked`.
 - 2026-12-05 · M9 · done at dad8c9d, whose CI run passed and deployed: each run's trace of opened and expanded events, packed 32 bits an event, and the Embind interface that hands the app a grid, a run and its trace in batches of at most 16,384 events, through the typed adapter. `runs.txt` pins every canonical run's trace, checked against a Python version of the searches, and the native and WebAssembly builds both check it. invalid input comes back as a typed error. checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint.
 - 2026-11-30 · M8 · done at a343365, whose CI run passed and deployed: BFS, Dijkstra and A\* with Manhattan and octile, each run's path, cost, length, expanded count, compute time and outcome, and a cancel check, pinned on every canonical map against a Python version of the rules, and checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint. the benchmark times the searches too.
 - 2026-11-28 · M7 · done at 163aa3c, whose CI run passed and deployed: the grid, its integer costs and no-corner-cutting rule, map text, seeded maps and the canonical test maps, checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint. clang-tidy's header filter now matches Windows paths too.
