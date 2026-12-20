@@ -2,7 +2,7 @@
 
 an interactive laboratory for graph search. users create maps, select a solver, observe its decisions, and compare how quickly and efficiently algorithms find a route. the search runs in C++20, compiled to WebAssembly for the browser and natively for tests and benchmarks, with no server. it deploys to `paths.eigenomar.com`.
 
-the bootstrap, B1, is done: the builds, checks and deploy are in place. M7, M8 and M9 are done too: the engine has its grid, its map text and its seeded maps, with the canonical test maps, BFS, Dijkstra and A* with their metrics, and each run's trace, with the interface that hands the app a grid, a run and its trace, while the app still draws B1's probe until M10. this plan holds the bootstrap (B1), the MVP (M7–M11) phase 2 (L15–L19, L6 and L31), the adoption of the ecosystem's standards (DOC8, SCM8, MIG8), and the shared decisions they rely on. the playground is the first of three C++ labs, with `signal_lab` and `gravity_engine`, each in its own repository: they reuse its bootstrap approach, not its code. work across the three, such as their release order or a library they might later share, is coordinated in the ecosystem, not planned here.
+the bootstrap, B1, is done: the builds, checks and deploy are in place. M7, M8, M9 and M10 are done too: the engine has its grid, its map text and its seeded maps, with the canonical test maps, BFS, Dijkstra and A* with their metrics, and each run's trace, with the interface that hands the app a grid, a run and its trace, and the app has its grid editor, its replay, its preset maps and its metrics side by side. M11 releases it. this plan holds the bootstrap (B1), the MVP (M7–M11) phase 2 (L15–L19, L6 and L31), the adoption of the ecosystem's standards (DOC8, SCM8, MIG8), and the shared decisions they rely on. the playground is the first of three C++ labs, with `signal_lab` and `gravity_engine`, each in its own repository: they reuse its bootstrap approach, not its code. work across the three, such as their release order or a library they might later share, is coordinated in the ecosystem, not planned here.
 
 ## how this plan works
 
@@ -66,7 +66,7 @@ every app under eigenomar.com shows the same tab icon, eigenomar.com's lambda wi
 | [M7](#m7) | core grid and test fixtures | m | B1 | done |
 | [M8](#m8) | BFS, Dijkstra and A*, with heuristics and metrics | m | M7 | done |
 | [M9](#m9) | compact event trace and Wasm interface | m | M8 | done |
-| [M10](#m10) | grid editor, animation, controls and example maps | l | M9 | todo |
+| [M10](#m10) | grid editor, animation, controls and example maps | l | M9 | done |
 | [M11](#m11) | release: accessibility, tests, deployment and README | m | M10 | todo |
 | [L15](#l15) | bidirectional search and weighted A* | m | M11 | todo |
 | [L16](#l16) | ant colony optimization and genetic algorithms | l | M11 | todo |
@@ -214,6 +214,12 @@ metrics + reproducible map generation
   - interactions stay responsive on a documented default grid, around 40 × 30 cells, and larger grids are bounded and profiled.
   - each preset map loads, and play, pause, single step, restart and speed work on it.
   - the footer's `eigenomar.com` button opens `https://eigenomar.com` in a new tab, so an edited map survives.
+- **result, 20 december 2026:** done. [docs/architecture.md](architecture.md#the-app) states how the app works:
+  - **the app:** a grid editor for the pointer and the keyboard, with walls, terrain of weight 2 to 9, a movable start and goal, and 2 to 256 cells a side. the replay draws the frontier, the visited cells and the final path from M9's trace, with play, pause, step, restart, finish and 1 to 5,000 steps a second. all three algorithms run on every change, and a table compares them. an expansion limit, off by default, shows a `cancelled` run. its state is apart from React, so the tests drive it over the real engine.
+  - **the done-whens:** changing the algorithm changes the replay and its metrics: on the first preset, 4-way, BFS expands 1,097 cells for a path that costs 83, Dijkstra 905 for 53, and A\* 344 for 53. where BFS is chosen, the app says whether steps cost the same on this map, and if not, why its path need not be the cheapest and what it costs against the minimum. the runtime is the search's own compute time. an edit on the default 40 × 30 grid, its three searches and its drawing take 4 to 10 ms in Chromium and Firefox, and 15 to 18 ms on 256 × 256, the bound, with the replay at 60 frames a second on both ([the measurements](architecture.md#grid-sizes)). each of the eight presets loads and plays, pauses, steps, restarts and changes speed. the footer's button opens `https://eigenomar.com` in a new tab, and the map is still there.
+  - **the clock:** browsers round it to 0.1 ms or more, about what a search on the default grid takes, so the page now sends the two headers that isolate it, and the times read to about 0.01 ms.
+  - **the probe is gone:** the bootstrap's bands, their tests and their call across the boundary are removed, and the benchmark times the searches alone, with `--runs`.
+  - **checked on Windows:** 161 native tests on MSVC and on MinGW-w64 GCC with Ninja, the WebAssembly build with `emsdk` 7.0.1, `npm run check` (123 tests), `npm run build`, and the lint, clang-tidy included, against the MinGW build, with the tests the same from `c:\`. the production build, served by Wrangler with its headers, was driven through every control, preset and choice in Chromium, Firefox and WebKit, by a script that isn't committed, since the Playwright smoke test is M11's.
 
 <a id="m11"></a>
 
@@ -321,6 +327,7 @@ a third standard, `meta-eigenomar` ST3, makes GitHub's issues the home of every 
 
 ## log
 
+- 2026-12-20 · M10 · done: the grid editor, the replay of each run from its trace, the controls, eight preset maps, the three algorithms' metrics side by side, and the explanations, BFS's limitation among them. the bootstrap's probe is removed, and the page is cross-origin isolated, so the browser's clock can time a search on the default grid. checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint, and in Chromium, Firefox and WebKit.
 - 2026-12-06 · plan · added L31, from the owner's idea: "links between the modern C++ labs (`pathfinding_playground`, `signal_lab`, `gravity_engine`) and `modern_cpp_course`: a lesson can point to a lab that applies it, and a lab's documentation to the lessons behind its C++." it links the lessons behind the engine's C++ once the MVP is released, by the course's stable lesson addresses (`modern_cpp_course` S7), and the course links back from them (`modern_cpp_course` S8). it needs M11 and S7, so its issue, #16, waits as `blocked`.
 - 2026-12-05 · M9 · done at dad8c9d, whose CI run passed and deployed: each run's trace of opened and expanded events, packed 32 bits an event, and the Embind interface that hands the app a grid, a run and its trace in batches of at most 16,384 events, through the typed adapter. `runs.txt` pins every canonical run's trace, checked against a Python version of the searches, and the native and WebAssembly builds both check it. invalid input comes back as a typed error. checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint.
 - 2026-11-30 · M8 · done at a343365, whose CI run passed and deployed: BFS, Dijkstra and A\* with Manhattan and octile, each run's path, cost, length, expanded count, compute time and outcome, and a cancel check, pinned on every canonical map against a Python version of the rules, and checked on Windows with MSVC, MinGW-w64 GCC, the WebAssembly build and the lint. the benchmark times the searches too.

@@ -2,7 +2,7 @@
 
 an interactive laboratory for graph search: build a map, pick a solver, watch its decisions step by step, and compare how algorithms find a route. the search runs in a C++20 engine, compiled to WebAssembly for a React and TypeScript app in the browser, and natively for tests and benchmarks. there is no server.
 
-its bootstrap is done: the builds, the checks and the deploy are in place. the engine has its grid, its test maps and its solvers, BFS, Dijkstra and A\*, each recording a trace of its steps, and an interface that hands the app a map, a run and its trace. the app still shows the bootstrap's probe, a pattern of moving bands, until the editor arrives. it runs at [paths.eigenomar.com](https://paths.eigenomar.com). the plan is [docs/plan.md](docs/plan.md), and the design [docs/architecture.md](docs/architecture.md).
+draw walls and weighted terrain, or start from a preset map, and replay BFS, Dijkstra or A\* on it: the frontier, the visited cells and the final path, at any speed or one step at a time. the three are compared side by side on the same map, by path cost, path length, cells expanded and the C++ search's own compute time. the pointer draws, and so does the keyboard. the first release is being finished: an accessibility pass and browser tests come next. it runs at [paths.eigenomar.com](https://paths.eigenomar.com). the plan is [docs/plan.md](docs/plan.md), and the design [docs/architecture.md](docs/architecture.md).
 
 ## what to install
 

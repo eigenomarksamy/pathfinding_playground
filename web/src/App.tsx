@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 
-import { AboutPanel } from './components/AboutPanel';
 import { Playground } from './components/Playground';
 import { loadEngine, type Engine } from './engine/engine';
 
@@ -41,7 +40,6 @@ export function App() {
             {state.message}
           </p>
         )}
-        <AboutPanel engineVersion={state.status === 'ready' ? state.engine.version : null} />
       </main>
       <footer>
         {/* a new tab, since leaving would lose an edited map */}

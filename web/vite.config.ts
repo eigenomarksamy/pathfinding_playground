@@ -17,6 +17,13 @@ const oneRunner =
 
 export default defineConfig({
   plugins: [react()],
+  // as public/_headers sets them for the deployed page, so the searches are timed alike.
+  server: {
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+    },
+  },
   build: {
     outDir: 'dist',
     emptyOutDir: true,

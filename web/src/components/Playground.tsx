@@ -1,40 +1,40 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 
-import { EngineError, type Engine } from '../engine/engine';
+import type { Engine } from '../engine/engine';
+import { summary } from '../content/explain';
+import { clearMap, type Tool } from '../map/edit';
 import { advance, initialClock } from '../simulation/clock';
-import { drawFrame } from '../visualization/drawFrame';
-import { Controls } from './Controls';
+import { createLab } from '../simulation/lab';
+import { AboutPanel } from './AboutPanel';
+import { Controls, speeds } from './Controls';
+import { EditTools } from './EditTools';
+import { prefersReducedMotion } from './hooks';
+import { Legend } from './Legend';
+import { MapCanvas } from './MapCanvas';
+import { MapPanel } from './MapPanel';
+import { Metrics } from './Metrics';
+import { SearchPanel } from './SearchPanel';
 
-const columns = 48;
-const rows = 32;
-const cellPx = 12;
-const defaultSpeed = 8;
-
-function prefersReducedMotion(): boolean {
-  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
-function readPalette(element: Element) {
-  const style = getComputedStyle(element);
-  return {
-    background: style.getPropertyValue('--cell-background').trim() || '#000',
-    lit: style.getPropertyValue('--cell-lit').trim() || '#fff',
-  };
-}
+const defaultSpeed = speeds.indexOf(100);
+const defaultWeight = 5;
 
 interface PlaygroundProps {
   engine: Engine;
 }
 
 export function Playground({ engine }: PlaygroundProps) {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [step, setStep] = useState(0);
-  // with reduced motion asked for, nothing moves until play is pressed.
-  const [playing, setPlaying] = useState(() => !prefersReducedMotion());
+  // with reduced motion asked for, the first run is shown whole, and nothing moves until play.
+  const [lab] = useState(() => createLab(engine, { animate: !prefersReducedMotion() }));
+  const state = useSyncExternalStore(lab.subscribe, lab.getState);
+  const [tool, setTool] = useState<Tool>('wall');
+  const [weight, setWeight] = useState(defaultWeight);
   const [speed, setSpeed] = useState(defaultSpeed);
-  const [error, setError] = useState<string | null>(null);
 
-  // the simulation steps on a fixed clock, apart from the display's frame rate.
+  const { map, algorithm, runs, replay, step, playing } = state;
+  const run = runs[algorithm];
+  const over = step >= replay.steps;
+
+  // the replay steps on a fixed clock, apart from the display's frame rate.
   useEffect(() => {
     if (!playing) {
       return undefined;
@@ -43,59 +43,70 @@ export function Playground({ engine }: PlaygroundProps) {
     let last: number | null = null;
     let frame = requestAnimationFrame(function tick(now) {
       if (last !== null) {
-        const result = advance(clock, now - last, speed);
-        clock = result.state;
-        if (result.steps > 0) {
-          setStep((current) => current + result.steps);
-        }
+        const due = advance(clock, now - last, speeds[speed] as number);
+        clock = due.state;
+        lab.advance(due.steps);
       }
       last = now;
       frame = requestAnimationFrame(tick);
     });
     return () => cancelAnimationFrame(frame);
-  }, [playing, speed]);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const context = canvas?.getContext('2d');
-    if (!canvas || !context) {
-      return;
-    }
-    try {
-      drawFrame(context, engine.bands(columns, rows, step), cellPx, readPalette(canvas));
-      setError(null);
-    } catch (caught) {
-      setPlaying(false);
-      setError(caught instanceof EngineError ? caught.message : 'the frame could not be drawn');
-    }
-  }, [engine, step]);
+  }, [lab, playing, speed]);
 
   return (
-    <section className="playground" aria-label="playground">
-      <canvas
-        ref={canvasRef}
-        width={columns * cellPx}
-        height={rows * cellPx}
-        role="img"
-        aria-label={`a ${columns} by ${rows} grid of moving diagonal bands, at step ${step}`}
-      />
-      {error && (
-        <p className="error" role="alert">
-          {error}
+    <>
+      <section className="stage" aria-label="playground">
+        <EditTools
+          tool={tool}
+          weight={weight}
+          maxWeight={engine.maxWeight}
+          onTool={setTool}
+          onWeight={setWeight}
+          onClear={() => lab.edit(clearMap)}
+        />
+        <MapCanvas
+          map={map}
+          replay={replay}
+          step={step}
+          path={over && run.outcome === 'found' ? run.path : null}
+          tool={tool}
+          weight={weight}
+          maxWeight={engine.maxWeight}
+          onEdit={lab.edit}
+        />
+        <Legend />
+        <Controls
+          playing={playing}
+          step={step}
+          steps={replay.steps}
+          frontierSize={replay.frontierSize(step)}
+          speed={speed}
+          onPlayPause={lab.togglePlaying}
+          onStep={lab.stepOnce}
+          onRestart={lab.restart}
+          onFinish={lab.finish}
+          onSpeed={setSpeed}
+        />
+        {state.error !== null && (
+          <p className="error" role="alert">
+            {state.error}
+          </p>
+        )}
+        <p className="result" role="status">
+          {over ? summary(algorithm, run) : ''}
         </p>
-      )}
-      <Controls
-        playing={playing}
-        speed={speed}
-        step={step}
-        onPlayPause={() => setPlaying((current) => !current)}
-        onStep={() => setStep((current) => current + 1)}
-        onReset={() => {
-          setPlaying(false);
-          setStep(0);
-        }}
-        onSpeed={setSpeed}
-      />
-    </section>
+        <Metrics runs={runs} selected={algorithm} />
+      </section>
+      <div className="side">
+        <MapPanel lab={lab} state={state} maxSide={engine.maxSide} />
+        <SearchPanel
+          lab={lab}
+          state={state}
+          heuristic={engine.defaultHeuristic(state.movement)}
+          maxCells={engine.maxSide ** 2}
+        />
+        <AboutPanel engineVersion={engine.version} />
+      </div>
+    </>
   );
 }

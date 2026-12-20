@@ -7,8 +7,10 @@ how the playground is laid out, built, tested and deployed. the plan, [docs/plan
 ```text
 browser
 ├── React and TypeScript app            web/src/
-│   ├── components: controls, panels    web/src/components/
-│   ├── fixed-step simulation clock     web/src/simulation/
+│   ├── components: canvas, panels      web/src/components/
+│   ├── explanations and policies       web/src/content/
+│   ├── map editing and preset maps     web/src/map/
+│   ├── state, replay and its clock     web/src/simulation/
 │   └── Canvas 2D drawing               web/src/visualization/
 ├── typed Wasm adapter                  web/src/engine/engine.ts
 └── WebAssembly module                  built from cpp/bindings/ into web/src/engine/wasm/ (not committed)
@@ -18,10 +20,10 @@ native tests and benchmark              cpp/tests/, benchmarks/
 └── the same C++20 engine
 ```
 
-- **the engine** (`cpp/`) is a static library, `pathfinding_engine`, with no rendering, browser or framework code. both builds compile the same sources. it holds the [grid](#the-grid) every algorithm searches, its map text and its seeded maps, from M7, [the search](#the-search), BFS, Dijkstra and A\* with their metrics, from M8, each run's [trace](#the-trace), from M9, and the bootstrap's probe, `pathfinding::probe`: a pattern of diagonal bands that moves one cell per step, which tests the builds, the bounds checks and the transfer of a frame. the app draws the probe until M10 draws the grid.
-- **the boundary** (`cpp/bindings/engine_bindings.cpp`) is Embind, and stays small and batched: a grid, a path or a frame crosses as one typed array, and a trace in bounded batches, each copied into memory JavaScript owns, never one call per cell or explored node. [the boundary](#the-boundary) states its calls. the engine returns status codes, not exceptions, so the module is built without C++ exception support. `--emit-tsd` generates `pathfinding.d.ts`, the module's TypeScript declarations, at build time.
+- **the engine** (`cpp/`) is a static library, `pathfinding_engine`, with no rendering, browser or framework code. both builds compile the same sources. it holds the [grid](#the-grid) every algorithm searches, its map text and its seeded maps, from M7, [the search](#the-search), BFS, Dijkstra and A\* with their metrics, from M8, and each run's [trace](#the-trace), from M9.
+- **the boundary** (`cpp/bindings/engine_bindings.cpp`) is Embind, and stays small and batched: a grid or a path crosses as one typed array, and a trace in bounded batches, each copied into memory JavaScript owns, never one call per cell or explored node. [the boundary](#the-boundary) states its calls. the engine returns status codes, not exceptions, so the module is built without C++ exception support. `--emit-tsd` generates `pathfinding.d.ts`, the module's TypeScript declarations, at build time.
 - **the adapter** (`web/src/engine/engine.ts`) is the only code that imports the module. it loads it, checks the app's arguments, and turns the engine's statuses and any failure into an `EngineError` with a code: `load_failed` when the module can't start, `invalid_input` for an argument of the wrong type or out of the adapter's range, the engine's status by name, such as `invalid_size`, `invalid_weight` or `on_wall`, when the engine rejects the input, and `unexpected` when the module throws or answers in a shape the adapter doesn't expect. a map text error carries its cell, `at`.
-- **the app** steps the simulation on a fixed clock, apart from the display's frame rate, and caps the steps per frame, so a hidden tab can't flood the engine. with reduced motion asked for, it starts paused.
+- **[the app](#the-app)** edits the map, has the engine search it, and replays the run from its trace.
 
 ## the grid
 
@@ -88,12 +90,51 @@ the module's calls, in `cpp/bindings/engine_bindings.cpp`, which the adapter, `w
 | `search(extent, cells, start, goal, algorithm, movement, heuristic, expansionLimit)` | a grid in, as one `Uint8Array`, and a run out: its status, outcome, cost, length, expanded count, compute time, its path as one `Uint32Array` of cells' indices, and its trace's length |
 | `traceBatch(offset)` | the last search's events from `offset`, at most `traceBatchSize`, 16,384, as one `Uint32Array` |
 | `isAdmissible`, `defaultHeuristic` | the heuristics' rules, so the app explains them without its own copy |
-| `bands(width, height, phase)` | the bootstrap's probe frame, until M10 |
 
 - **one call a search,** and its trace in batches: the module keeps the last search's trace until the next one, and the adapter reads every batch into one `Uint32Array` before `search` returns, so a trace crosses in seven calls for the `large` map's longest, and at most 37 on any grid, never one per explored node. the adapter checks each batch's size, and the app owns the copy.
 - **checked twice:** the adapter checks each argument's type and range, whole numbers, known names and a `Uint8Array` of cells, and the engine checks what the grid can hold, so invalid input from the app comes back as an `EngineError`, never a crash. the engine checks the cells' length before copying them in, and the adapter refuses map text longer than the largest map's.
 - **an expansion limit,** when given, stops the run as `cancelled` once it has expanded that many cells, through the search's cancel check.
 - **its cost:** in Node, a search on the `large` map takes 2.2 to 7.4 ms of engine time, and handing over its trace about 0.35 ms more.
+
+## the app
+
+the grid editor, the replay and the comparison, from M10, in `web/src/`.
+
+- **one state, apart from React** (`simulation/lab.ts`): the map, the algorithm, the movement, the expansion limit, the runs and the replay's step. the components read it and call its methods, and the tests drive it over the real engine. a change the engine refuses leaves the state as it was and shows why.
+- **three runs at a time:** a change to the map, the movement or the limit searches with all three algorithms, so the metrics side by side are always for the same problem. the chosen algorithm's run is the one replayed, and choosing another searches nothing again. A\* uses the movement's default heuristic, the admissible one.
+- **the replay** (`simulation/replay.ts`) draws from [the trace](#the-trace) alone. going forward applies the events of the steps between, and going back starts over. it steps on a fixed clock, 1 to 5,000 steps a second, apart from the display's frame rate, and a frame counts at most 100 ms, so a hidden tab isn't caught up. the path shows with the last step.
+- **a new run** shows whole when the last one was shown to its end, so editing a finished map shows each change's result at once. otherwise it starts over, and an edit pauses it. with reduced motion asked for, the app opens on a finished run, and nothing moves until play.
+- **the editor** (`map/edit.ts`) gives a new map for each edit and keeps [the grid](#the-grid)'s rules: no wall on the start or the goal, and neither of them on a wall. the pointer draws with the chosen tool and drags the start and the goal with the others, and the keyboard moves a cell with the arrows and draws with space or enter.
+- **the explanations** (`content/explain.ts`): how each algorithm searches and when to use it, the movement's exact policy, and, where BFS is chosen, whether steps cost the same on this map and what its path costs against the minimum.
+- **the drawing** (`visualization/`): the cells are an image of one pixel a cell, scaled up, with the grid lines and the weights drawn only where cells are large enough. the colors are custom properties in `styles.css`, for a light and a dark scheme. what they tell apart is marked otherwise too: the start and the goal by letters, terrain by its weight where it fits, and the path by a line.
+- **the compute time** shown is the search's own, from the engine, never the replay's. browsers round the clock it reads to 0.1 ms or more unless the page is cross-origin isolated, and a search on the default grid takes about that. so `web/public/_headers`, and Vite's server, set `Cross-Origin-Opener-Policy` and `Cross-Origin-Embedder-Policy`, which isolate it. the first runs on loading are done twice and only the second kept, since the module compiles each function at its first call.
+
+### preset maps
+
+`map/presets.ts`, from map text in `map/presets/` or from a seed, so each is the same map every time. all are 40 × 30, the default grid, but `large`.
+
+| preset | what it shows |
+| --- | --- |
+| `river`, the first | water of weight 3 to 9 with a bridge: BFS's path costs 83 under 4-way movement, and the minimum is 53 |
+| `rooms` | nine rooms joined by doors, every step at one cost |
+| `open` | no walls: BFS and Dijkstra spread, and A\* heads for the goal |
+| `pocket` | a bay facing the start, which A\* fills before it goes round |
+| `fence` | a diagonal of walls that only corner cutting could cross |
+| `walled-in` | a goal with no way in: every run is `unreachable` |
+| `scattered` | random, from seed 3, with 25% walls and 20% weighted terrain |
+| `large` | 160 × 120, random, from seed 2, with 25% walls and 15% weighted terrain |
+
+### grid sizes
+
+the app takes 2 to 256 cells a side, the engine's own limit. measured on 20 december 2026 on the production build, on one Windows desktop, in Playwright's Chromium and Firefox. an edit is a stroke's move painted, searched by all three algorithms and drawn.
+
+| grid | an edit, median | the slowest search | the replay at 5,000 steps a second |
+| --- | --- | --- | --- |
+| 40 × 30, the default | 4 to 10 ms | 0.2 ms | 60 frames a second |
+| 160 × 120 | 6 to 8 ms | 1.5 ms | 60 frames a second |
+| 256 × 256, the bound | 15 to 18 ms | 7 ms | 60 frames a second |
+
+Playwright's WebKit replays at 60 frames a second on all three too, and takes about 30 ms an edit on the first two and 45 ms on the last.
 
 ## layout
 
@@ -112,7 +153,7 @@ the layout is SD3's suggested one: `cpp/` (`include/`, `src/`, `bindings/`, `tes
 | `wasm` | Windows or Linux | Ninja and Emscripten from `emsdk`, through `$EMSDK`'s toolchain file, `Release` |
 
 - the engine's code builds with warnings as errors: `/W4 /permissive-` on MSVC, and `-Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wold-style-cast` on GCC and Clang. `-DPATHFINDING_WARNINGS_AS_ERRORS=OFF` turns the errors off for a local experiment.
-- GoogleTest comes through CMake's `FetchContent`, from a pinned release checked by its hash. it is the only C++ dependency. the benchmark is a plain `std::chrono` executable, which times the probe and each search on the `large` map, the searches from their own compute times. it times each search with and without its trace. CTest runs it once, briefly, so it keeps building, and CI's `linux-gcc` job runs it in full and adds its output to the job's summary.
+- GoogleTest comes through CMake's `FetchContent`, from a pinned release checked by its hash. it is the only C++ dependency. the benchmark is a plain `std::chrono` executable, which times each search on the `large` map from its own compute time. it times each search with and without its trace. CTest runs it once, briefly, so it keeps building, and CI's `linux-gcc` job runs it in full and adds its output to the job's summary.
 - `npm run wasm`, in `web/`, runs the `wasm` workflow and installs `pathfinding.js`, `pathfinding.wasm` and `pathfinding.d.ts` into `web/src/engine/wasm/`, where Vite and Vitest import them. the module is an ES module built for the browser and for Node, so the adapter's tests run against the real module. Vite's build therefore notes that the module's Node branch imports `node:module`, which the browser never runs.
 - the helper scripts are Python (`scripts/lint.py`) or `package.json` scripts. none is a shell script, and nothing needs WSL.
 
@@ -120,11 +161,11 @@ the layout is SD3's suggested one: `cpp/` (`include/`, `src/`, `bindings/`, `tes
 
 - **native:** GoogleTest under CTest, on MSVC locally, and on GCC, Clang, and Clang with the sanitizers in CI. the grid's tests cover 4-way and 8-way neighbors, their costs, weighted terrain and the no-corner-cutting rule. the generator's tests generate maps twice from one seed, and pin fingerprints. every canonical map must load and write back its own text. the search's tests pin each algorithm's outcome, cost, length and expanded count on every canonical map under both movements, as a Python version of the search's rules that doesn't use the engine gives them, check on those maps and 90 seeded ones that Dijkstra and A\* agree on the minimum wherever the heuristic is admissible, and cover cancelling, invalid options and repeated runs. the same tests check every run's trace against `runs.txt`, and the trace's own tests check its form on every canonical map, that one seed gives one trace on 20 seeded maps under every option, and how a cancelled run's trace ends. `Grid::assign`'s tests check it rejects what the grid can't hold.
 - **lint:** `uv run scripts/lint.py` checks the C++ format with clang-format, and runs clang-tidy over the engine and the benchmark with `.clang-tidy`'s checks, as errors. both tools come pinned from PyPI, so Windows and CI run the same versions. clang-tidy needs a Ninja build's compile database, so on Windows only the format is checked by default.
-- **web:** `npm run check` runs the TypeScript compiler, Prettier's check and Vitest. the adapter's tests load the real WebAssembly module, run every line of `runs.txt` through it with its trace's fingerprint, so the native and WebAssembly builds pass the same fixtures, and check that invalid input comes back as a typed error, through the real module and through fakes for the failures it can't be made to show.
+- **web:** `npm run check` runs the TypeScript compiler, Prettier's check and Vitest. the adapter's tests load the real WebAssembly module, run every line of `runs.txt` through it with its trace's fingerprint, so the native and WebAssembly builds pass the same fixtures, and check that invalid input comes back as a typed error, through the real module and through fakes for the failures it can't be made to show. the app's tests cover the editor, the clock and the explanations, check the replay's cells at every step of runs on five canonical maps, play every preset to its end, and drive the state through every control and choice. nothing tests the components or the drawing until M11's Playwright smoke test.
 
 ## delivery
 
-`.github/workflows/ci.yml` runs on every push and pull request, on `ubuntu-latest`: `native` (a job for each Linux preset), `lint`, and `web`, which builds the module with Emscripten 7.0.1, checks and builds the app, and keeps `web/dist` as an artifact. on a push to `main`, once all of them pass, `deploy` publishes that artifact to Cloudflare Workers static assets with Wrangler, at `paths.eigenomar.com` (`wrangler.jsonc`). Cloudflare's own build isn't used, since it can't run Emscripten. `web/public/_headers` sets the content security policy, which allows only the app's own scripts plus `'wasm-unsafe-eval'` for the module, which is built with `-sDYNAMIC_EXECUTION=0` so it needs no `eval`.
+`.github/workflows/ci.yml` runs on every push and pull request, on `ubuntu-latest`: `native` (a job for each Linux preset), `lint`, and `web`, which builds the module with Emscripten 7.0.1, checks and builds the app, and keeps `web/dist` as an artifact. on a push to `main`, once all of them pass, `deploy` publishes that artifact to Cloudflare Workers static assets with Wrangler, at `paths.eigenomar.com` (`wrangler.jsonc`). Cloudflare's own build isn't used, since it can't run Emscripten. `web/public/_headers` sets the content security policy, which allows only the app's own scripts plus `'wasm-unsafe-eval'` for the module, which is built with `-sDYNAMIC_EXECUTION=0` so it needs no `eval`. it also [isolates the page](#the-app), for the clock the searches are timed by, so a file from another site loads only if that site allows it, and the page loads none.
 
 ## portability findings
 

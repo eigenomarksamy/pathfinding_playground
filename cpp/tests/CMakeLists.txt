@@ -17,7 +17,6 @@ add_executable(pathfinding_tests
   generate_test.cpp
   grid_test.cpp
   map_text_test.cpp
-  probe_test.cpp
   search_test.cpp
   status_test.cpp
   trace_test.cpp

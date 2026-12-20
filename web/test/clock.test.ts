@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { advance, initialClock, maxStepsPerFrame } from '../src/simulation/clock';
+import { advance, initialClock, maxFrameMs } from '../src/simulation/clock';
 
 describe('the fixed-step clock', () => {
   it('steps at its own rate whatever the frame rate', () => {
@@ -18,16 +18,20 @@ describe('the fixed-step clock', () => {
   });
 
   it('carries the time left over to the next frame', () => {
-    const first = advance(initialClock, 150, 10);
+    const first = advance(initialClock, 75, 20);
     expect(first.steps).toBe(1);
-    expect(first.state.carryMs).toBeCloseTo(50);
-    expect(advance(first.state, 50, 10).steps).toBe(1);
+    expect(first.state.carryMs).toBeCloseTo(25);
+    expect(advance(first.state, 25, 20).steps).toBe(1);
   });
 
-  it('caps the steps after a long pause and drops the rest', () => {
+  it('takes many steps a frame at a high speed', () => {
+    expect(advance(initialClock, 1000 / 60, 6000).steps).toBe(100);
+  });
+
+  it('counts a long pause as one frame and drops the rest', () => {
     const result = advance(initialClock, 60_000, 30);
-    expect(result.steps).toBe(maxStepsPerFrame);
-    expect(result.state).toEqual(initialClock);
+    expect(result.steps).toBe((maxFrameMs * 30) / 1000);
+    expect(result.state.carryMs).toBeCloseTo(0);
   });
 
   it('does nothing for a zero, negative or invalid time or speed', () => {

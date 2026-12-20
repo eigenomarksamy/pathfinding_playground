@@ -6,7 +6,6 @@
 #include "pathfinding/generate.hpp"
 #include "pathfinding/grid.hpp"
 #include "pathfinding/map_text.hpp"
-#include "pathfinding/probe.hpp"
 #include "pathfinding/search.hpp"
 #include "pathfinding/status.hpp"
 #include "pathfinding/trace.hpp"
@@ -25,7 +24,6 @@
 
 namespace {
 
-namespace probe = pathfinding::probe;
 using emscripten::val;
 using pathfinding::Coord;
 using pathfinding::Extent;
@@ -45,29 +43,8 @@ template <typename T> val copy_out(const std::vector<T>& values) {
     }
 }
 
-// the bootstrap's probe, which the app draws until M10 brings the grid to it.
-struct BandsResult {
-    probe::Status status = probe::Status::ok;
-    val cells = val::null(); // a Uint8Array the caller owns, or null
-};
-
 std::string engine_version() {
     return std::string(pathfinding::engine_version());
-}
-
-BandsResult bands(std::int32_t width, std::int32_t height, std::uint32_t phase) {
-    const probe::Extent extent{.width = width, .height = height};
-    if (!probe::is_valid(extent)) {
-        return {probe::Status::invalid_size, val::null()};
-    }
-    // reused between calls, so a frame allocates only when the extent grows.
-    static std::vector<std::uint8_t> buffer;
-    buffer.resize(probe::cell_count(extent));
-    const probe::Status status = probe::fill_bands(extent, phase, buffer);
-    if (status != probe::Status::ok) {
-        return {status, val::null()};
-    }
-    return {status, copy_out(buffer)};
 }
 
 // a grid, as parse_map and generate_map hand it over: its cells row by row, one byte each, 0 for
@@ -214,18 +191,8 @@ EMSCRIPTEN_BINDINGS(pathfinding) {
     using namespace emscripten;
     namespace pf = pathfinding;
 
-    enum_<probe::Status>("Status")
-        .value("ok", probe::Status::ok)
-        .value("invalid_size", probe::Status::invalid_size)
-        .value("buffer_too_small", probe::Status::buffer_too_small);
-    value_object<BandsResult>("BandsResult")
-        .field("status", &BandsResult::status)
-        .field("cells", &BandsResult::cells);
-    // the grid's limit, which the probe shares.
-    static_assert(probe::max_side == pf::max_side);
     constant("maxSide", pf::max_side);
     function("engineVersion", &engine_version);
-    function("bands", &bands);
 
     // the engine's enums cross as their names, which the C++ enums spell.
     enum_<Status>("EngineStatus", enum_value_type::string)

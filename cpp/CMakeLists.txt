@@ -3,7 +3,6 @@ add_library(pathfinding_engine STATIC
   src/generate.cpp
   src/grid.cpp
   src/map_text.cpp
-  src/probe.cpp
   src/search.cpp
   src/status.cpp
   src/trace.cpp

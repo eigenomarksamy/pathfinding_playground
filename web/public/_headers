@@ -1,7 +1,11 @@
 # response headers for every static asset, read by Cloudflare Workers static assets and never served.
 # 'wasm-unsafe-eval' lets the page compile the engine's WebAssembly. nothing else runs but the app's own scripts.
+# the two Cross-Origin headers isolate the page, so the browser rounds the clock the searches are
+# timed by to microseconds rather than to 0.1 ms or more. they block other sites' files, and the page loads none.
 /*
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Cross-Origin-Opener-Policy: same-origin
+  Cross-Origin-Embedder-Policy: require-corp
   X-Content-Type-Options: nosniff
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), microphone=(), geolocation=()

@@ -9,8 +9,8 @@ export interface ClockState {
 
 export const initialClock: ClockState = { carryMs: 0 };
 
-/** at most this many steps per frame, so a long pause, such as a hidden tab, can't flood the engine. */
-export const maxStepsPerFrame = 8;
+/** a frame counts at most this much time, so a long pause, such as a hidden tab, isn't caught up. */
+export const maxFrameMs = 100;
 
 const toleranceMs = 1e-6;
 
@@ -23,12 +23,8 @@ export function advance(
     return { steps: 0, state };
   }
   const stepMs = 1000 / stepsPerSecond;
-  const total = state.carryMs + elapsedMs;
+  const total = state.carryMs + Math.min(elapsedMs, maxFrameMs);
   // the tolerance absorbs rounding, so sixty frames of 1000 / 60 ms make a whole second.
   const due = Math.floor((total + toleranceMs) / stepMs);
-  if (due > maxStepsPerFrame) {
-    // the time past the cap is dropped rather than caught up later.
-    return { steps: maxStepsPerFrame, state: initialClock };
-  }
   return { steps: due, state: { carryMs: Math.max(0, total - due * stepMs) } };
 }

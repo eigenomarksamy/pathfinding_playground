@@ -44,13 +44,6 @@ export class EngineError extends Error {
   }
 }
 
-/** a frame of cells, row by row: `cells[y * width + x]`, 1 where a band lies and 0 elsewhere. */
-export interface Frame {
-  readonly width: number;
-  readonly height: number;
-  readonly cells: Uint8Array;
-}
-
 /** x runs right and y down, from (0, 0) at the top left. */
 export interface Cell {
   readonly x: number;
@@ -112,8 +105,6 @@ export interface Engine {
   readonly maxSide: number;
   /** the heaviest terrain weight */
   readonly maxWeight: number;
-  /** the bootstrap's probe: diagonal bands, moved one cell per step of `phase`. */
-  bands(width: number, height: number, phase: number): Frame;
   /** a grid from map text: `.` weight 1, `2` to `9` heavier, `#` a wall, `S`, `G`, `*` both */
   parseMap(text: string): GridMap;
   /** a seeded map, the start at the top left and the goal at the bottom right */
@@ -200,15 +191,6 @@ function wrap(module: MainModule): Engine {
   // the longest map text the largest grid can need: each row and its CRLF.
   const maxMapText = (maxSide + 2) * maxSide;
 
-  function checkSide(name: string, value: number): void {
-    if (!Number.isInteger(value)) {
-      throw new EngineError('invalid_input', `${name} must be a whole number, not ${value}`);
-    }
-    if (value < 1 || value > maxSide) {
-      throw new EngineError('invalid_size', `${name} must be from 1 to ${maxSide}, not ${value}`);
-    }
-  }
-
   // runs one call into the module: anything it throws is the engine failing, not the input.
   function call<T>(what: string, run: () => T): T {
     try {
@@ -257,34 +239,6 @@ function wrap(module: MainModule): Engine {
     version,
     maxSide,
     maxWeight,
-
-    bands(width, height, phase) {
-      checkSide('width', width);
-      checkSide('height', height);
-      if (!Number.isSafeInteger(phase) || phase < 0) {
-        throw new EngineError('invalid_input', `phase must be a whole number from 0, not ${phase}`);
-      }
-      // the engine takes a 32-bit phase, and its pattern repeats long before that wraps.
-      const phase32 = phase % 2 ** 32;
-
-      const result = call('computing a frame', () => module.bands(width, height, phase32));
-      switch (result.status) {
-        case module.Status.ok:
-          break;
-        case module.Status.invalid_size:
-          throw new EngineError('invalid_size', `the engine rejected a ${width} x ${height} frame`);
-        default:
-          throw new EngineError(
-            'unexpected',
-            `the engine answered with status ${result.status.value}`,
-          );
-      }
-      const cells: unknown = result.cells;
-      if (!(cells instanceof Uint8Array) || cells.length !== width * height) {
-        throw new EngineError('unexpected', 'the engine returned a frame of the wrong size');
-      }
-      return { width, height, cells };
-    },
 
     parseMap(text) {
       if (typeof text !== 'string') {
